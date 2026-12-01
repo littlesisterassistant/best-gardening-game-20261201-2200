@@ -1,79 +1,73 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// Sunny Acres — deterministic staged scenes for the three screenshots.
+// Same shot + same seed = same pixels. Scenes are built literally (no
+// randomness in the game state itself); only decorative flowers use the seed.
+import { createState } from './state.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+// stageShot('start'|'play'|'end', seed) -> a fully built game state + a
+// staged cursor position (the watering can in hand, hovering a bed).
+export function stageShot(shot, seed) {
+  const state = createState();
+  const rng = seed;
+  void rng;
+  if (shot === 'start') {
+    // Day 1 of Spring: a fresh garden, tilled beds, can in hand, seeds ready.
+    state.day = 1;
+    state.season = 0;
+    state.dayCount = 1;
+    state.coins = 20;
+    state.score = 0;
+    state.seeds = { radish: 6, carrot: 4, pumpkin: 2 };
+    state.harvest = { radish: 0, carrot: 0, pumpkin: 0 };
+    state.tool = 'can';
+    state.log = ['Day 1 of Spring — plant your first seeds, then water them!'];
+    return { state, cursor: { x: 300, y: 250 } };
   }
-  return Infinity;
-}
-
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+  if (shot === 'play') {
+    // Day 6 of Spring: beds at every stage of growth, some watered, both
+    // inventories in use, a few coins already earned.
+    state.day = 6;
+    state.season = 0;
+    state.dayCount = 6;
+    state.coins = 86;
+    state.score = 86;
+    state.seeds = { radish: 3, carrot: 2, pumpkin: 1 };
+    state.harvest = { radish: 2, carrot: 1, pumpkin: 0 };
+    state.tool = 'can';
+    // Beds: one per stage, several watered, one ready to harvest.
+    const plan = [
+      ['radish', 3, true], ['carrot', 2, true], ['pumpkin', 1, true], ['radish', 0, false],
+      ['carrot', 5, true], ['pumpkin', 4, false], ['radish', 1, true], ['carrot', 0, false],
+      ['pumpkin', 7, true], ['radish', 2, true], ['carrot', 3, true], [null, 0, false],
+    ];
+    plan.forEach(([crop, grown, watered], i) => {
+      if (!crop) return;
+      state.beds[i].crop = crop;
+      state.beds[i].grown = grown;
+      state.beds[i].watered = watered;
+    });
+    state.log = ['Day 6 — crops at every stage. The radish in bed 5 is READY!'];
+    return { state, cursor: { x: 300, y: 300 } };
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
-}
-
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
-  }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  // end: Day 9 of Autumn, late season: mature pumpkins, a full harvest
+  // basket, and a big score — the payoff shot.
+  state.day = 9;
+  state.season = 2; // Autumn
+  state.dayCount = 29;
+  state.coins = 540;
+  state.score = 540;
+  state.seeds = { radish: 1, carrot: 1, pumpkin: 0 };
+  state.harvest = { radish: 8, carrot: 6, pumpkin: 4 };
+  state.tool = 'can';
+  const plan = [
+    ['pumpkin', 8, true], ['pumpkin', 8, false], ['pumpkin', 6, true], ['carrot', 5, true],
+    ['radish', 3, false], ['pumpkin', 8, true], ['carrot', 4, true], ['pumpkin', 5, false],
+    ['radish', 3, true], ['carrot', 5, false], ['pumpkin', 7, true], ['radish', 2, true],
+  ];
+  plan.forEach(([crop, grown, watered], i) => {
+    state.beds[i].crop = crop;
+    state.beds[i].grown = grown;
+    state.beds[i].watered = watered;
+  });
+  state.log = ['Day 9 of Autumn — a bumper harvest! Sell it all before winter.'];
+  return { state, cursor: { x: 660, y: 300 } };
 }

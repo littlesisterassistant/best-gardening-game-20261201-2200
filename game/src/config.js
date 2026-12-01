@@ -1,61 +1,70 @@
-// Every tuning number and colour in one place. The playfield is a fixed 1280x720 logical area;
-// the renderer scales it to the window, so no rule below depends on the screen size.
+// Sunny Acres — configuration: crops, seasons, layout. No imports.
+export const VIEW = { w: 1280, h: 720 };
 
-export const FIELD = { width: 1280, height: 720, groundY: 664 };
+export const CROPS = {
+  radish: {
+    key: 'radish', name: 'Radish', short: 'Radish', days: 3, sell: 12, seedCost: 4,
+    hotkey: '1', bulb: '#e5484d', bulbDark: '#b32d33', leaf: '#3d9b4f', leafDark: '#2a6e38',
+    blurb: 'Quick crop, ready in 3 watered days.',
+  },
+  carrot: {
+    key: 'carrot', name: 'Carrot', short: 'Carrot', days: 5, sell: 22, seedCost: 6,
+    hotkey: '2', bulb: '#f28c28', bulbDark: '#c96a12', leaf: '#4caf50', leafDark: '#357a38',
+    blurb: 'Steady crop, ready in 5 watered days.',
+  },
+  pumpkin: {
+    key: 'pumpkin', name: 'Pumpkin', short: 'Pumpkin', days: 8, sell: 45, seedCost: 10,
+    hotkey: '3', bulb: '#ff7f2a', bulbDark: '#d95f0e', leaf: '#2f8f3a', leafDark: '#1f6527',
+    blurb: 'Slow giant, ready in 8 watered days.',
+  },
+};
+export const CROP_KEYS = ['radish', 'carrot', 'pumpkin'];
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
-export const STEP = 1 / 60;
-
-export const PLAYER = {
-  width: 72,
-  height: 24,
-  speed: 560,
-  invulnerable: 1.5,
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+export const SEASON_DAYS = 10;
+// The star crop of the season sells for double — the real planting decision.
+export const STAR_CROP = { Spring: 'radish', Summer: 'carrot', Autumn: 'pumpkin', Winter: null };
+export const SEASON_TINT = {
+  Spring: { sky: ['#aee3ff', '#dff6d8'], grass: '#7cc46a' },
+  Summer: { sky: ['#8fd4ff', '#fff3b0'], grass: '#6dbb52' },
+  Autumn: { sky: ['#ffd9a0', '#ffeec2'], grass: '#a8b45a' },
+  Winter: { sky: ['#cfe4f5', '#eef4fa'], grass: '#8fae7d' },
 };
 
-export const LIVES = 3;
+export const BED_COLS = 4;
+export const BED_ROWS = 3;
+export const BED = { x: 24, y: 92, w: 186, h: 158, gapX: 12, gapY: 12 };
 
-export const BLOCK = {
-  minWidth: 40,
-  maxWidth: 110,
-  height: 36,
-  speed: 240,
-  speedPerLevel: 30,
-  speedJitter: 90,
-  interval: 0.55,
-  intervalScale: 0.88,
-  minInterval: 0.14,
-  dodgePoints: 1,
+export function bedRect(col, row) {
+  return {
+    x: BED.x + col * (BED.w + BED.gapX),
+    y: BED.y + row * (BED.h + BED.gapY),
+    w: BED.w,
+    h: BED.h,
+  };
+}
+export function bedIndex(col, row) { return row * BED_COLS + col; }
+
+// Sidebar layout (shared by render + input so clicks line up with pixels).
+export const SIDE = { x: 828, w: 428 };
+export const PANEL = {
+  calendar: { x: SIDE.x, y: 88, w: SIDE.w, h: 108 },
+  tools: { x: SIDE.x, y: 208, w: SIDE.w, h: 84 },
+  seeds: { x: SIDE.x, y: 304, w: SIDE.w, h: 128 },
+  harvest: { x: SIDE.x, y: 444, w: SIDE.w, h: 118 },
 };
+export const BTN_NEXT_DAY = { x: SIDE.x, y: 576, w: 208, h: 56 };
+export const BTN_SELL = { x: SIDE.x + 220, y: 576, w: 208, h: 56 };
+export const BTN_CAN = { x: SIDE.x + 16, y: 240, w: 190, h: 40 };
+export const HINT_BAR = { x: 24, y: 648, w: 1232, h: 56 };
 
-export const COIN = {
-  size: 24,
-  speed: 190,
-  speedPerLevel: 14,
-  interval: 1.4,
-  intervalJitter: 0.8,
-  points: 10,
-};
-
-/** Seconds of play per level, and the last level: speeds and spawn rates stop growing there. */
-export const LEVEL = { seconds: 12, max: 12 };
-
-/** How many falling things can exist at once; the pool is allocated once, at boot. */
-export const POOL_SIZE = 64;
-
-export const PALETTE = {
-  backdrop: '#11141b',
-  sky: '#1b1f2a',
-  ground: '#2a3040',
-  player: '#4fc3f7',
-  block: '#e5534b',
-  coin: '#f2c94c',
-  panel: '#252b38',
-  text: '#eef1f5',
-  muted: '#8b93a3',
-};
-
-export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
-
-/** Where the best score is kept between visits (this browser only). */
-export const BEST_KEY = 'block-dodger.best';
+export function seedRowRect(i) {
+  return { x: PANEL.seeds.x + 16, y: PANEL.seeds.y + 34 + i * 30, w: PANEL.seeds.w - 32, h: 26 };
+}
+export function seedBuyRect(i) {
+  const r = seedRowRect(i);
+  return { x: r.x + r.w - 108, y: r.y, w: 108, h: 26 };
+}
+export function inRect(r, x, y) {
+  return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+}
